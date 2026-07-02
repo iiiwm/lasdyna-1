@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LS-DYNA 自动建模生成器 (Free Format)</title>
+<style>
+  :root { --bg: #f4f5f7; --surface: #fff; --border: #e1e4e8; --text: #24292e; --text-dim: #6a737d; --primary: #0366d6; --code-bg: #1e1e1e; --code-text: #d4d4d4; --font-sans: -apple-system, sans-serif; --font-mono: Consolas, monospace; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font-sans); background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { height: 56px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .title { font-size: 18px; font-weight: 600; }
+  .btn { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  main { flex: 1; display: grid; grid-template-columns: 360px 1fr; overflow: hidden; }
+  .panel-left { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 24px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text-dim); margin: 20px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .section-title:first-child { margin-top: 0; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  input, select { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; font-family: var(--font-mono); }
+  input:focus, select:focus { outline: none; border-color: var(--primary); }
+  .generate-btn { width: 100%; padding: 12px; margin-top: 24px; font-size: 15px; font-weight: 600; }
+  .panel-right { display: flex; flex-direction: column; background: var(--code-bg); overflow: hidden; }
+  .code-header { height: 48px; background: #252526; border-bottom: 1px solid #333; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; color: #ccc; font-size: 13px; }
+  .stats { display: flex; gap: 16px; font-family: var(--font-mono); }
+  .stat-val { color: #4ec9b0; font-weight: bold; }
+  .code-container { flex: 1; overflow: auto; padding: 20px; }
+  pre { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--code-text); white-space: pre; }
+  .kw { color: #569cd6; font-weight: bold; } .cm { color: #6a9955; } .num { color: #b5cea8; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .panel-left { max-height: 40vh; border-right: none; border-bottom: 1px solid var(--border); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">LS-DYNA 自动建模生成器 (Free Format 防报错版)</div>
+  <button class="btn btn-primary" onclick="downloadKey()">📥 下载 .key 文件</button>
+</header>
+
+<main>
+  <div class="panel-left">
+    <div class="section-title">1. 几何尺寸 (Geometry)</div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">长度 L</label><input type="number" id="geo_L" value="100"></div>
+      <div class="form-group"><label class="form-label">宽度 W</label><input type="number" id="geo_W" value="50"></div>
+      <div class="form-group"><label class="form-label">高度 H</label><input type="number" id="geo_H" value="20"></div>
+    </div>
+
+    <div class="section-title">2. 网格划分 (Mesh)</div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">NX</label><input type="number" id="mesh_NX" value="20" min="1"></div>
+      <div class="form-group"><label class="form-label">NY</label><input type="number" id="mesh_NY" value="10" min="1"></div>
+      <div class="form-group"><label class="form-label">NZ</label><input type="number" id="mesh_NZ" value="4" min="1"></div>
+    </div>
+
+    <div class="section-title">3. 材料属性 (MAT_024)</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">密度 RO</label><input type="text" id="mat_RO" value="7.85e-9"></div>
+      <div class="form-group"><label class="form-label">弹性模量 E</label><input type="number" id="mat_E" value="210000"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">泊松比 PR</label><input type="number" id="mat_PR" value="0.3" step="0.01"></div>
+      <div class="form-group"><label class="form-label">屈服应力 SIGY</label><input type="number" id="mat_SIGY" value="235"></div>
+    </div>
+
+    <div class="section-title">4. 边界与载荷</div>
+    <div class="form-group">
+      <label class="form-label">底面 (Z=0) 约束</label>
+      <select id="bnd_Bottom"><option value="fixed">全固定 (SPC)</option><option value="free">自由</option></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">顶面加载类型</label>
+        <select id="bnd_TopType"><option value="vel">初速度 (Velocity)</option><option value="disp">强制位移 (Disp)</option><option value="free">自由</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">加载幅值 (Z向)</label><input type="number" id="bnd_TopVal" value="-5000"></div>
+    </div>
+
+    <div class="section-title">5. 求解控制</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">终止时间</label><input type="number" id="ctrl_Term" value="0.01" step="0.001"></div>
+      <div class="form-group"><label class="form-label">D3PLOT 间隔</label><input type="number" id="ctrl_Dt" value="0.0001" step="0.0001"></div>
+    </div>
+
+    <button class="btn btn-primary generate-btn" onclick="generateModel()">🚀 生成 LS-DYNA 模型</button>
+  </div>
+
+  <div class="panel-right">
+    <div class="code-header">
+      <span>📄 model.key (Free Format)</span>
+      <div class="stats">
+        <span>Nodes: <span class="stat-val" id="stat_nodes">0</span></span>
+        <span>Elements: <span class="stat-val" id="stat_elems">0</span></span>
+      </div>
+    </div>
+    <div class="code-container">
+      <pre id="codeOutput">*KEYWORD
+$ 等待生成...
+*END</pre>
+    </div>
+  </div>
+</main>
+
+<script>
+function generateModel() {
+  const L = parseFloat(document.getElementById('geo_L').value);
+  const W = parseFloat(document.getElementById('geo_W').value);
+  const H = parseFloat(document.getElementById('geo_H').value);
+  const NX = parseInt(document.getElementById('mesh_NX').value);
+  const NY = parseInt(document.getElementById('mesh_NY').value);
+  const NZ = parseInt(document.getElementById('mesh_NZ').value);
+  
+  const RO = document.getElementById('mat_RO').value;
+  const E = parseFloat(document.getElementById('mat_E').value);
+  const PR = parseFloat(document.getElementById('mat_PR').value);
+  const SIGY = parseFloat(document.getElementById('mat_SIGY').value);
+  
+  const bndBottom = document.getElementById('bnd_Bottom').value;
+  const bndTopType = document.getElementById('bnd_TopType').value;
+  const bndTopVal = parseFloat(document.getElementById('bnd_TopVal').value);
+  
+  const termTime = parseFloat(document.getElementById('ctrl_Term').value);
+  const dtPlot = parseFloat(document.getElementById('ctrl_Dt').value);
+
+  // 1. 生成节点
+  const dx = L / NX, dy = W / NY, dz = H / NZ;
+  let nodes = [];
+  let nid = 1;
+  for (let k = 0; k <= NZ; k++) {
+    for (let j = 0; j <= NY; j++) {
+      for (let i = 0; i <= NX; i++) {
+        nodes.push({ id: nid++, x: i * dx, y: j * dy, z: k * dz });
+      }
+    }
+  }
+
+  // 2. 生成单元
+  let elems = [];
+  let eid = 1;
+  for (let k = 0; k < NZ; k++) {
+    for (let j = 0; j < NY; j++) {
+      for (let i = 0; i < NX; i++) {
+        let n1 = k * (NX + 1) * (NY + 1) + j * (NX + 1) + i + 1;
+        elems.push({ 
+          id: eid++, 
+          n1, n2: n1 + 1, n3: n1 + (NX + 1) + 1, n4: n1 + (NX + 1),
+          n5: n1 + (NX + 1) * (NY + 1), n6: n1 + (NX + 1) * (NY + 1) + 1, 
+          n7: n1 + (NX + 1) * (NY + 1) + (NX + 1) + 1, n8: n1 + (NX + 1) * (NY + 1) + (NX + 1)
+        });
+      }
+    }
+  }
+
+  const bottomNodes = nodes.filter(n => n.z < 1e-5).map(n => n.id);
+  const topNodes = nodes.filter(n => Math.abs(n.z - H) < 1e-5).map(n => n.id);
+
+  // 3. 拼装 Free Format 关键字 (使用逗号分隔，彻底避免对齐报错)
+  let key = '*KEYWORD\n';
+  key += '*TITLE\nAuto-generated Solid Block Model (Free Format)\n';
+
+  key += '*NODE\n$#   nid, x, y, z\n';
+  nodes.forEach(n => { key += `${n.id}, ${n.x}, ${n.y}, ${n.z}\n`; });
+
+  key += '*ELEMENT_SOLID\n$#   eid, pid, n1, n2, n3, n4, n5, n6, n7, n8\n';
+  elems.forEach(e => { key += `${e.id}, 1, ${e.n1}, ${e.n2}, ${e.n3}, ${e.n4}, ${e.n5}, ${e.n6}, ${e.n7}, ${e.n8}\n`; });
+
+  key += '*MAT_PIECEWISE_LINEAR_PLASTICITY\n';
+  key += `$# mid, ro, e, pr, sigy, etan, fail, tdel\n`;
+  key += `1, ${RO}, ${E}, ${PR}, ${SIGY}, 0.0, 0.0, 0.0\n`;
+  key += `$# c, p, lcss, lcsr, r1, r2, r3, r4\n`;
+  key += `0.0, 0.0, 0, 0, 0.0, 0.0, 0.0, 0.0\n`;
+
+  key += '*SECTION_SOLID\n$# secid, elform, aet\n1, 1, 0\n';
+  
+  key += '*PART\nSolid Block\n$# pid, mid, sid\n1, 1, 1\n';
+
+  let setId = 1;
+  if (bndBottom === 'fixed') {
+    key += `*SET_NODE_LIST\n$# sid\n${setId}\n$# nid\n${bottomNodes.join(', ')}\n`;
+    key += `*BOUNDARY_SPC_SET\n$# nsid, dof, c\n${setId}, 123456, 0.0\n`;
+    setId++;
+  }
+
+  if (bndTopType === 'vel') {
+    key += `*INITIAL_VELOCITY\n$# nsid, vx, vy, vz\n0, 0.0, 0.0, ${bndTopVal}\n`;
+  } else if (bndTopType === 'disp') {
+    key += `*SET_NODE_LIST\n$# sid\n${setId}\n$# nid\n${topNodes.join(', ')}\n`;
+    key += `*BOUNDARY_PRESCRIBED_MOTION_SET\n$# nsid, dof, vad, lcid, sf\n${setId}, 3, 0, 1, ${bndTopVal}\n`;
+    key += `*DEFINE_CURVE\n$# lcid\n1\n0.0, 0.0\n${termTime}, 1.0\n`;
+    setId++;
+  }
+
+  key += `*CONTROL_TERMINATION\n$# dttim\n${termTime}\n`;
+  key += `*CONTROL_TIMESTEP\n$# dtinit, tssfac\n0.0, 0.9\n`;
+  key += `*DATABASE_BINARY_D3PLOT\n$# dt\n${dtPlot}\n`;
+  key += `*END\n`;
+
+  document.getElementById('stat_nodes').textContent = nodes.length;
+  document.getElementById('stat_elems').textContent = elems.length;
+  
+  let html = key.replace(/(\*[A-Z_]+)/g, '<span class="kw">$1</span>').replace(/(\$[^\n]*)/g, '<span class="cm">$1</span>').replace(/(-?\d+\.\d+|-?\d+e[+-]?\d+)/gi, '<span class="num">$1</span>');
+  document.getElementById('codeOutput').innerHTML = html;
+  window.generatedKeyText = key;
+}
+
+function downloadKey() {
+  if (!window.generatedKeyText) { alert('请先生成模型！'); return; }
+  const blob = new Blob([window.generatedKeyText], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'model.key';
+  a.click();
+}
+
+window.onload = generateModel;
+</script>
+</body>
+</html>
